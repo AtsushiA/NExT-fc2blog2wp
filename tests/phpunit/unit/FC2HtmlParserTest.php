@@ -92,4 +92,62 @@ class FC2HtmlParserTest extends TestCase {
 			$urls
 		);
 	}
+
+	public function test_extract_post_urls_ignores_other_hosts() {
+		$html = '<html><body>'
+			. '<a href="blog-entry-1.html">same host</a>'
+			. '<a href="https://evil.example/blog-entry-2.html">other host</a>'
+			. '<a href="//169.254.169.254/blog-entry-3.html">metadata</a>'
+			. '<a href="https://example.blog.fc2.com@evil.example/blog-entry-4.html">userinfo</a>'
+			. '</body></html>';
+		$urls = $this->parser->extractPostUrls( $html, 'https://example.blog.fc2.com/' );
+		$this->assertSame(
+			array( 'https://example.blog.fc2.com/blog-entry-1.html' ),
+			$urls
+		);
+	}
+
+	public function test_extract_monthly_archive_urls_ignores_other_hosts() {
+		$html = '<html><body>'
+			. '<a href="blog-date-202603.html">2026/03</a>'
+			. '<a href="http://127.0.0.1/blog-date-202602.html">local</a>'
+			. '</body></html>';
+		$urls = $this->parser->extractMonthlyArchiveUrls( $html, 'https://example.blog.fc2.com/' );
+		$this->assertSame(
+			array( 'https://example.blog.fc2.com/blog-date-202603.html' ),
+			$urls
+		);
+	}
+
+	public function test_extract_post_urls_resolves_protocol_relative_same_host() {
+		$html = '<html><body><a href="//example.blog.fc2.com/blog-entry-5.html">p</a></body></html>';
+		$urls = $this->parser->extractPostUrls( $html, 'https://example.blog.fc2.com/' );
+		$this->assertSame(
+			array( 'https://example.blog.fc2.com/blog-entry-5.html' ),
+			$urls
+		);
+	}
+
+	/**
+	 * @dataProvider provide_fc2_urls
+	 */
+	public function test_is_fc2_url( $url, $expected ) {
+		$this->assertSame( $expected, FC2HtmlParser::isFc2Url( $url ) );
+	}
+
+	public function provide_fc2_urls() {
+		return array(
+			'subdomain blog'      => array( 'https://example.blog.fc2.com/', true ),
+			'path-style blog'     => array( 'https://blog.fc2.com/example/', true ),
+			'image cdn'           => array( 'https://blog-imgs-1.fc2.com/a/b.jpg', true ),
+			'other host'          => array( 'https://example.com/', false ),
+			'fc2 in query'        => array( 'https://evil.example/?fc2.com', false ),
+			'look-alike suffix'   => array( 'https://evilfc2.com/', false ),
+			'userinfo trick'      => array( 'https://fc2.com@evil.example/', false ),
+			'non-http scheme'     => array( 'file:///etc/passwd', false ),
+			'ftp scheme'          => array( 'ftp://example.blog.fc2.com/', false ),
+			'protocol-relative'   => array( '//example.blog.fc2.com/', false ),
+			'empty'               => array( '', false ),
+		);
+	}
 }

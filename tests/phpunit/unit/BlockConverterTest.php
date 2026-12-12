@@ -84,4 +84,33 @@ class BlockConverterTest extends TestCase {
 		$images = $this->importer->getImagesUrl( $content );
 		$this->assertCount( 1, $images );
 	}
+
+	public function test_get_archive_index_url_rejects_fc2_in_query() {
+		$this->assertFalse( $this->importer->getArchiveIndexUrl( 'https://evil.example/?fc2.com' ) );
+	}
+
+	public function test_get_images_url_ignores_look_alike_hosts() {
+		$content = '<img src="https://evil.example/fc2.com/x.jpg">'
+			. '<img src="https://notfc2.com/x.jpg">';
+		$this->assertSame( array(), $this->importer->getImagesUrl( $content ) );
+	}
+
+	/**
+	 * @dataProvider provide_blog_urls
+	 */
+	public function test_extract_blog_id( $url, $expected ) {
+		$this->assertSame( $expected, $this->importer->extractBlogId( $url ) );
+	}
+
+	public function provide_blog_urls() {
+		return array(
+			'subdomain'               => array( 'https://example.blog.fc2.com/', 'example' ),
+			'subdomain with hyphen'   => array( 'https://my-blog.blog.fc2.com', 'my-blog' ),
+			'path style'              => array( 'https://blog.fc2.com/example/', 'example' ),
+			'path traversal'          => array( 'https://blog.fc2.com/../', '' ),
+			'encoded traversal'       => array( 'https://blog.fc2.com/%2e%2e/', '' ),
+			'path style without id'   => array( 'https://blog.fc2.com/', '' ),
+			'non fc2 host'            => array( 'https://example.com/blog.fc2.com/example/', '' ),
+		);
+	}
 }

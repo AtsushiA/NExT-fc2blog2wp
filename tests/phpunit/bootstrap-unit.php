@@ -23,5 +23,30 @@ if ( ! function_exists( 'esc_attr' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wp_parse_url' ) ) {
+	/**
+	 * Minimal stub of WordPress' wp_parse_url().
+	 *
+	 * @param string $url       URL to parse.
+	 * @param int    $component Component to retrieve.
+	 * @return mixed
+	 */
+	function wp_parse_url( $url, $component = -1 ) {
+		return parse_url( $url, $component );
+	}
+}
+
+if ( ! function_exists( 'sanitize_key' ) ) {
+	/**
+	 * Minimal stub of WordPress' sanitize_key().
+	 *
+	 * @param string $key Key to sanitize.
+	 * @return string
+	 */
+	function sanitize_key( $key ) {
+		return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) $key ) );
+	}
+}
+
 require_once dirname( __DIR__, 2 ) . '/class/fc2_html_parser.php';
 require_once dirname( __DIR__, 2 ) . '/class/next-fc2blog2wp_class.php';

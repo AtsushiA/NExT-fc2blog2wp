@@ -12,24 +12,65 @@
 class FC2HtmlParser {
 
 	/**
+	 * Check whether a URL points to an FC2 host (fc2.com or a subdomain of it)
+	 * over http(s).
+	 *
+	 * @param string $url URL to check.
+	 * @return bool
+	 */
+	public static function isFc2Url( $url ) {
+		if ( ! is_string( $url ) || '' === $url ) {
+			return false;
+		}
+
+		$parts = parse_url( $url );
+		if ( ! is_array( $parts ) || empty( $parts['scheme'] ) || empty( $parts['host'] ) ) {
+			return false;
+		}
+
+		if ( ! in_array( strtolower( $parts['scheme'] ), array( 'http', 'https' ), true ) ) {
+			return false;
+		}
+
+		// Reject credentials in the URL (e.g. https://fc2.com@evil.example/).
+		if ( isset( $parts['user'] ) || isset( $parts['pass'] ) ) {
+			return false;
+		}
+
+		$host = strtolower( $parts['host'] );
+
+		return 'fc2.com' === $host || '.fc2.com' === substr( $host, -8 );
+	}
+
+	/**
 	 * Fetch HTML content from URL
+	 *
+	 * Only FC2 URLs are fetched, and the request goes through
+	 * wp_safe_remote_get() so that redirects to private/loopback
+	 * addresses are rejected (SSRF protection).
 	 *
 	 * @param string $url URL to fetch
 	 * @return string|false HTML content or false on failure
 	 */
 	public function fetchHtml( $url ) {
-		$context = stream_context_create(
+		if ( ! self::isFc2Url( $url ) ) {
+			return false;
+		}
+
+		$response = wp_safe_remote_get(
+			$url,
 			array(
-				'http' => array(
-					'method'  => 'GET',
-					'header'  => "User-Agent: Mozilla/5.0 (compatible; FC2Blog2WP/1.0)\r\n",
-					'timeout' => 30,
-				),
+				'timeout'    => 30,
+				'user-agent' => 'Mozilla/5.0 (compatible; FC2Blog2WP/1.0)',
 			)
 		);
 
-		$html = @file_get_contents( $url, false, $context );
-		return $html !== false ? $html : false;
+		if ( is_wp_error( $response ) || 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
+			return false;
+		}
+
+		$html = wp_remote_retrieve_body( $response );
+		return '' !== $html ? $html : false;
 	}
 
 	/**
@@ -362,6 +403,11 @@ class FC2HtmlParser {
 
 			$href = $this->toAbsoluteUrl( $href, $base_url );
 
+			// Only follow links on the same host as the blog being imported.
+			if ( ! $this->isSameHost( $href, $base_url ) ) {
+				continue;
+			}
+
 			if ( ! isset( $seen[ $href ] ) ) {
 				$urls[]        = $href;
 				$seen[ $href ] = true;
@@ -406,6 +452,11 @@ class FC2HtmlParser {
 
 			$href = $this->toAbsoluteUrl( $href, $base_url );
 
+			// Only follow links on the same host as the blog being imported.
+			if ( ! $this->isSameHost( $href, $base_url ) ) {
+				continue;
+			}
+
 			if ( ! isset( $seen[ $href ] ) ) {
 				$urls[]        = $href;
 				$seen[ $href ] = true;
@@ -423,8 +474,14 @@ class FC2HtmlParser {
 	 * @return string
 	 */
 	private function toAbsoluteUrl( $href, $base_url ) {
-		if ( strpos( $href, 'http' ) === 0 ) {
+		if ( preg_match( '#^https?://#i', $href ) ) {
 			return $href;
+		}
+
+		// Protocol-relative URL (//host/path): inherit the base URL's scheme.
+		if ( 0 === strpos( $href, '//' ) ) {
+			$scheme = parse_url( $base_url, PHP_URL_SCHEME );
+			return ( $scheme ? $scheme : 'https' ) . ':' . $href;
 		}
 
 		// Extract scheme + host from base_url
@@ -433,5 +490,23 @@ class FC2HtmlParser {
 		}
 
 		return $href;
+	}
+
+	/**
+	 * Check whether two URLs share the same host (case-insensitive).
+	 *
+	 * @param string $url      URL to check.
+	 * @param string $base_url Reference URL.
+	 * @return bool
+	 */
+	private function isSameHost( $url, $base_url ) {
+		$host      = parse_url( $url, PHP_URL_HOST );
+		$base_host = parse_url( $base_url, PHP_URL_HOST );
+
+		if ( ! $host || ! $base_host ) {
+			return false;
+		}
+
+		return strtolower( $host ) === strtolower( $base_host );
 	}
 }

@@ -71,7 +71,7 @@ wp fc2 import https://example.blog.fc2.com/ --with-images --reset
 4. 本文 HTML を Gutenberg ブロックに変換して WordPress に投稿
 5. `--with-images` 指定時: FC2 CDN 画像をダウンロードしてメディア登録・URL 置換
 6. `--with-comments` 指定時: コメントを登録
-7. 進捗を `/wp-content/next-fc2blog2wp/<blog-id>/progress.json` に保存
+7. 進捗を `/wp-content/next-fc2blog2wp/<blog-id>/progress.json` に保存（ディレクトリには直接アクセスを拒否する `.htaccess` と `index.php` を自動で置きます。nginx では同じ場所への `deny all;` を設定してください）
 
 ## ファイル構成
 
@@ -126,6 +126,15 @@ npx @wordpress/env run tests-cli --env-cwd=wp-content/plugins/NExT-fc2blog2wp \
 - GitHub Actions: `.github/workflows/ci.yml`（phpcs / PHPUnit / Plugin Check）、`.github/workflows/release.yml`（`v0.0.0` タグで配布用 zip を Release に添付）
 
 ## 変更履歴
+
+### 0.4.1
+
+- セキュリティ強化
+  - ページ取得を `file_get_contents()` から `wp_safe_remote_get()` に変更し、取得先を fc2.com のホストに限定
+  - 月別アーカイブ・記事リンクは取り込み元ブログと同じホストのものだけを辿るように変更（SSRF 対策）
+  - ブログ URL の判定をホスト名で行い、ブログ ID を英小文字・数字・`-`・`_` に限定（`blog.fc2.com/../` などで一時ディレクトリが wp-content 直下にならないように）
+  - 進捗保存ディレクトリに `.htaccess`（Apache 2.2 / 2.4 両対応）と `index.php` を自動作成
+  - 画像取り込み対象の判定もホスト名で行うように変更
 
 ### 0.4.0
 
