@@ -3,7 +3,7 @@
  * Plugin Name: NExT FC2 BLOG to WordPress Importer
  * Plugin URI: https://next-season.net
  * Description: Import FC2 BLOG posts to WordPress via WP-CLI
- * Version: 0.4.0
+ * Version: 0.4.1
  * Requires at least: 6.5
  * Requires PHP: 8.3
  * Author: NExT-Season
