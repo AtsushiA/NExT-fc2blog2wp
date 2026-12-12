@@ -18,6 +18,8 @@
 /phpcs.xml.dist
 /phpunit.xml.dist
 /.phpunit.result.cache
+/.wp-env.json
+/.wp-env.override.json
 
 # Dev docs
 /SPEC.md
