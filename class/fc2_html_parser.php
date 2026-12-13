@@ -18,18 +18,25 @@ class FC2HtmlParser {
 	 * @return string|false HTML content or false on failure
 	 */
 	public function fetchHtml( $url ) {
-		$context = stream_context_create(
+		// Only plain http(s) URLs. file_get_contents() would also accept file://, php:// etc.
+		if ( ! preg_match( '#^https?://#i', (string) $url ) ) {
+			return false;
+		}
+
+		// wp_safe_remote_get() refuses private / loopback addresses (SSRF protection).
+		$response = wp_safe_remote_get(
+			$url,
 			array(
-				'http' => array(
-					'method'  => 'GET',
-					'header'  => "User-Agent: Mozilla/5.0 (compatible; FC2Blog2WP/1.0)\r\n",
-					'timeout' => 30,
-				),
+				'timeout'    => 30,
+				'user-agent' => 'Mozilla/5.0 (compatible; FC2Blog2WP/1.0)',
 			)
 		);
 
-		$html = @file_get_contents( $url, false, $context );
-		return $html !== false ? $html : false;
+		if ( is_wp_error( $response ) || 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
+			return false;
+		}
+
+		return wp_remote_retrieve_body( $response );
 	}
 
 	/**
@@ -362,6 +369,11 @@ class FC2HtmlParser {
 
 			$href = $this->toAbsoluteUrl( $href, $base_url );
 
+			// Follow links on the blog's own host only (no crawling to other hosts).
+			if ( ! $this->isSameHost( $href, $base_url ) ) {
+				continue;
+			}
+
 			if ( ! isset( $seen[ $href ] ) ) {
 				$urls[]        = $href;
 				$seen[ $href ] = true;
@@ -406,6 +418,11 @@ class FC2HtmlParser {
 
 			$href = $this->toAbsoluteUrl( $href, $base_url );
 
+			// Follow links on the blog's own host only (no crawling to other hosts).
+			if ( ! $this->isSameHost( $href, $base_url ) ) {
+				continue;
+			}
+
 			if ( ! isset( $seen[ $href ] ) ) {
 				$urls[]        = $href;
 				$seen[ $href ] = true;
@@ -413,6 +430,21 @@ class FC2HtmlParser {
 		}
 
 		return $urls;
+	}
+
+	/**
+	 * Whether a URL is http(s) and on the same host as the base URL.
+	 *
+	 * @param string $url
+	 * @param string $base_url
+	 * @return bool
+	 */
+	public function isSameHost( $url, $base_url ) {
+		$scheme    = strtolower( (string) parse_url( $url, PHP_URL_SCHEME ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- Runs without WordPress in unit tests.
+		$host      = strtolower( (string) parse_url( $url, PHP_URL_HOST ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url
+		$base_host = strtolower( (string) parse_url( $base_url, PHP_URL_HOST ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url
+
+		return in_array( $scheme, array( 'http', 'https' ), true ) && '' !== $host && $host === $base_host;
 	}
 
 	/**

@@ -92,4 +92,34 @@ class FC2HtmlParserTest extends TestCase {
 			$urls
 		);
 	}
+
+	public function test_extract_post_urls_ignores_other_hosts() {
+		$html = '<html><body>'
+			. '<a href="http://169.254.169.254/blog-entry-1.html">internal</a>'
+			. '<a href="https://evil.example.com/blog-entry-2.html">other</a>'
+			. '<a href="https://example.blog.fc2.com/blog-entry-3.html">own</a>'
+			. '</body></html>';
+		$urls = $this->parser->extractPostUrls( $html, 'https://example.blog.fc2.com/' );
+		$this->assertSame(
+			array( 'https://example.blog.fc2.com/blog-entry-3.html' ),
+			$urls
+		);
+	}
+
+	public function test_extract_monthly_archive_urls_ignores_other_hosts() {
+		$html = '<html><body>'
+			. '<a href="http://127.0.0.1/blog-date-202603.html">internal</a>'
+			. '<a href="blog-date-202604.html">own</a>'
+			. '</body></html>';
+		$urls = $this->parser->extractMonthlyArchiveUrls( $html, 'https://example.blog.fc2.com/' );
+		$this->assertSame(
+			array( 'https://example.blog.fc2.com/blog-date-202604.html' ),
+			$urls
+		);
+	}
+
+	public function test_fetch_html_rejects_non_http_schemes() {
+		$this->assertFalse( $this->parser->fetchHtml( 'file:///etc/passwd' ) );
+		$this->assertFalse( $this->parser->fetchHtml( 'php://filter/resource=/etc/passwd' ) );
+	}
 }

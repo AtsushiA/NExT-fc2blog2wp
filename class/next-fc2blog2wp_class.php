@@ -67,6 +67,11 @@ class NExT_FC2Blog2WP {
 			return false;
 		}
 
+		// The blog ID becomes a directory name: allow only safe characters (no "..", "/").
+		if ( ! preg_match( '/^[A-Za-z0-9_-]+$/', $this->blogId ) ) {
+			return false;
+		}
+
 		$wp_content_dir = defined( 'WP_CONTENT_DIR' ) ? WP_CONTENT_DIR : ABSPATH . 'wp-content';
 		$this->tempDir  = $wp_content_dir . '/next-fc2blog2wp/' . $this->blogId;
 
@@ -78,7 +83,30 @@ class NExT_FC2Blog2WP {
 
 		$this->progressFile = $this->tempDir . '/progress.json';
 
+		// The progress file lives under wp-content, which is web-accessible.
+		$this->protectDir( dirname( $this->tempDir ) );
+
 		return file_exists( $this->tempDir );
+	}
+
+	/**
+	 * Deny web access to a directory (Apache 2.4 / 2.2) and prevent listing.
+	 *
+	 * @param string $dir
+	 */
+	private function protectDir( $dir ) {
+		if ( ! is_dir( $dir ) ) {
+			return;
+		}
+		if ( ! file_exists( $dir . '/.htaccess' ) ) {
+			$htaccess  = "Options -Indexes\n";
+			$htaccess .= "<IfModule mod_authz_core.c>\n\tRequire all denied\n</IfModule>\n";
+			$htaccess .= "<IfModule !mod_authz_core.c>\n\tOrder deny,allow\n\tDeny from all\n</IfModule>\n";
+			file_put_contents( $dir . '/.htaccess', $htaccess );
+		}
+		if ( ! file_exists( $dir . '/index.php' ) ) {
+			file_put_contents( $dir . '/index.php', "<?php\n// Silence is golden.\n" );
+		}
 	}
 
 	/**
