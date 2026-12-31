@@ -39,7 +39,7 @@ jobs:
         wp: ['latest']
         include:
           - php: '8.3'
-            wp: '6.7'
+            wp: '6.5'
     services:
       mysql:
         image: mysql:8.0
@@ -53,6 +53,14 @@ jobs:
           --health-timeout=5s
           --health-retries=10
     steps:
+      - name: Latest WordPress version
+        id: wp
+        if: matrix.wp == 'latest'
+        run: |
+          version=$(curl -fsSL https://api.wordpress.org/core/version-check/1.7/ | jq -r '.offers[0].current')
+          test -n "$version" && test "$version" != null
+          echo "Latest WordPress: $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
 
       - name: Setup PHP
@@ -67,7 +75,7 @@ jobs:
         uses: ramsey/composer-install@v3
 
       - name: Install WordPress test suite
-        run: bash bin/install-wp-tests.sh wordpress_test root root 127.0.0.1:3306 ${{ matrix.wp }}
+        run: bash bin/install-wp-tests.sh wordpress_test root root 127.0.0.1:3306 ${{ steps.wp.outputs.version || matrix.wp }}
 
       - name: Unit tests
         run: vendor/bin/phpunit --testsuite unit
@@ -81,6 +89,13 @@ jobs:
     name: Plugin Check
     runs-on: ubuntu-latest
     steps:
+      - name: Latest WordPress version
+        id: wp
+        run: |
+          version=$(curl -fsSL https://api.wordpress.org/core/version-check/1.7/ | jq -r '.offers[0].current')
+          test -n "$version" && test "$version" != null
+          echo "Latest WordPress: $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
 
       - name: Setup PHP
@@ -92,6 +107,7 @@ jobs:
       - name: Run Plugin Check
         uses: WordPress/plugin-check-action@v1
         with:
+          wp-version: ${{ steps.wp.outputs.version }}
           categories: 'general,security'
           exclude-directories: 'vendor,tests,bin,node_modules'
           ignore-warnings: true
