@@ -79,4 +79,32 @@ class ImportTest extends WP_UnitTestCase {
 		$this->assertSame( 'Nice post', $comments[0]->comment_content );
 		$this->assertSame( '1', (string) $comments[0]->comment_approved );
 	}
+
+	public function test_create_comments_neutralizes_markup_from_third_party_commenters() {
+		$post_id = self::factory()->post->create();
+
+		// The parser returns textContent, so FC2's escaped "&lt;script&gt;" arrives decoded.
+		$this->importer->createComments(
+			(string) $post_id,
+			array(
+				array(
+					'author' => '<img src=x onerror=alert(1)>Mallory',
+					'date'   => '2026-03-02 10:00:00',
+					'text'   => '<script>alert(1)</script> C:\\path',
+				),
+			)
+		);
+
+		$comments = get_comments( array( 'post_id' => $post_id ) );
+		$this->assertCount( 1, $comments );
+
+		$content = $comments[0]->comment_content;
+		$this->assertStringNotContainsString( '<script', $content );
+		$this->assertStringContainsString( '&lt;script&gt;', $content );
+		$this->assertStringContainsString( 'C:\\path', $content );
+
+		$author_link = get_comment_author_link( $comments[0] );
+		$this->assertStringNotContainsString( '<img', $author_link );
+		$this->assertStringContainsString( 'Mallory', $author_link );
+	}
 }

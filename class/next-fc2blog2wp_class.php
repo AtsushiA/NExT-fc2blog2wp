@@ -775,26 +775,39 @@ class NExT_FC2Blog2WP {
 	/**
 	 * Create comments for a post
 	 *
+	 * FC2 comments are written by third parties, and the parser returns them as
+	 * plain text (DOM textContent, so FC2's "&lt;script&gt;" is decoded back to
+	 * "<script>"). wp_insert_comment() applies no kses, and WordPress does not
+	 * escape comment text or the author name on the front end, so both are
+	 * sanitized here before saving.
+	 *
 	 * @param string $postId
 	 * @param array  $commentsData
 	 */
 	public function createComments( $postId, $commentsData ) {
 		foreach ( $commentsData as $comment ) {
-			$author = isset( $comment['author'] ) ? $comment['author'] : '';
+			$author = isset( $comment['author'] ) ? (string) $comment['author'] : '';
 			$date   = isset( $comment['date'] ) ? $comment['date'] : gmdate( 'Y-m-d H:i:s' );
-			$text   = isset( $comment['text'] ) ? $comment['text'] : '';
+			$text   = isset( $comment['text'] ) ? (string) $comment['text'] : '';
 
-			if ( empty( $text ) ) {
+			if ( '' === trim( $text ) ) {
 				continue;
 			}
 
+			// Plain text in, HTML out: escape so the text renders as it did on FC2.
+			$text   = esc_html( $text );
+			$author = sanitize_text_field( $author );
+
+			// wp_insert_comment() unslashes its input, so slash it first.
 			wp_insert_comment(
-				array(
-					'comment_post_ID'  => (int) $postId,
-					'comment_content'  => $text,
-					'comment_author'   => $author,
-					'comment_date'     => $date,
-					'comment_approved' => 1,
+				wp_slash(
+					array(
+						'comment_post_ID'  => (int) $postId,
+						'comment_content'  => $text,
+						'comment_author'   => $author,
+						'comment_date'     => $date,
+						'comment_approved' => 1,
+					)
 				)
 			);
 		}
