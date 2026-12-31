@@ -127,6 +127,12 @@ npx @wordpress/env run tests-cli --env-cwd=wp-content/plugins/NExT-fc2blog2wp \
 
 ## 変更履歴
 
+### 0.4.2
+
+- セキュリティ修正
+  - `--with-comments` で取り込む FC2 コメントの本文・投稿者名をサニタイズして保存するように変更（第三者のコメントによる保存型 XSS 対策）
+  - コメント中のバックスラッシュが欠落する問題を修正
+
 ### 0.4.1
 
 - セキュリティ強化
