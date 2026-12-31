@@ -127,6 +127,10 @@ npx @wordpress/env run tests-cli --env-cwd=wp-content/plugins/NExT-fc2blog2wp \
 
 ## 変更履歴
 
+### 0.4.3
+
+- CI: WordPress 最新版を API で取得してテストするよう変更
+
 ### 0.4.2
 
 - セキュリティ修正
